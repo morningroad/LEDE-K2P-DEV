@@ -109,7 +109,8 @@ jobs:
             'CONFIG_PACKAGE_nftables-json=y'
             'CONFIG_PACKAGE_smartdns=y'
             'CONFIG_PACKAGE_luci-app-smartdns=y'
-            'CONFIG_PACKAGE_luci-app-smartdns_INCLUDE_smartdns_ui=y'
+            'CONFIG_PACKAGE_luci-app-smartdns_INCLUDE_WebUI=y'
+            'CONFIG_PACKAGE_smartdns-ui=y'
             'CONFIG_PACKAGE_nft-qos=y'
             'CONFIG_PACKAGE_luci-app-nft-qos=y'
             'CONFIG_PACKAGE_nlbwmon=y'
@@ -134,7 +135,7 @@ jobs:
           done
 
           echo '--- Selected K2P options after make defconfig ---'
-          grep -E '^(CONFIG_TARGET_(ramips|ramips_mt7621)|CONFIG_PACKAGE_(firewall4|nftables-json|smartdns|luci-app-smartdns|nft-qos|luci-app-nft-qos|nlbwmon|luci-app-nlbwmon|udpxy|luci-app-udpxy|miniupnpd-nftables|luci-app-upnp|watchcat|luci-app-watchcat|kmod-mt7615e|kmod-mt7615-firmware|kmod-mediatek-hnat))=' .config || true
+          grep -E '^(CONFIG_TARGET_(ramips|ramips_mt7621)|CONFIG_PACKAGE_(firewall4|nftables-json|smartdns|smartdns-ui|luci-app-smartdns|nft-qos|luci-app-nft-qos|nlbwmon|luci-app-nlbwmon|udpxy|luci-app-udpxy|miniupnpd-nftables|luci-app-upnp|watchcat|luci-app-watchcat|kmod-mt7615e|kmod-mt7615-firmware|kmod-mediatek-hnat))=' .config || true
           cp .config "$GITHUB_WORKSPACE/K2P-defconfig.normalized"
 
       - name: Download source archives
