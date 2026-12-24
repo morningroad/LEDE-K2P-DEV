@@ -93,32 +93,6 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
 
-      - name: Verify mwan3 source and nftables compatibility provider
-        working-directory: lede
-        shell: bash
-        run: |
-          set -euo pipefail
-          MWAN3_COMMON="$(find feeds -type f -path '*/mwan3/files/lib/mwan3/common.sh' -print -quit)"
-          MWAN3_MAKEFILE="$(find feeds -type f -path '*/mwan3/Makefile' -print -quit)"
-          if [[ -z "$MWAN3_COMMON" || -z "$MWAN3_MAKEFILE" ]]; then
-            echo "Could not locate mwan3 source under feeds/." >&2
-            exit 1
-          fi
-
-          echo "mwan3 common.sh: $MWAN3_COMMON"
-          echo "mwan3 Makefile: $MWAN3_MAKEFILE"
-          echo "mwan3 firewall command variables:"
-          grep -nE '^(IPT4|IPT6|IPT4R|IPT6R)=' "$MWAN3_COMMON" || true
-
-          # Current mwan3 uses the generic iptables/ip6tables commands and
-          # declares virtual dependencies on iptables/ip6tables. The selected
-          # nft variants provide those commands through the package alternatives.
-          if ! grep -Fq '+iptables' "$MWAN3_MAKEFILE"; then
-            echo "mwan3 dependency layout changed; review this workflow before building." >&2
-            exit 1
-          fi
-          echo "No source patch is required; the nft backend is selected in .config."
-
       - name: Import K2P config and normalize with defconfig
         working-directory: lede
         shell: bash
@@ -132,13 +106,10 @@ jobs:
             'CONFIG_TARGET_ramips_mt7621=y'
             'CONFIG_TARGET_ramips_mt7621_DEVICE_phicomm_k2p=y'
             'CONFIG_PACKAGE_firewall4=y'
-            'CONFIG_PACKAGE_iptables-nft=y'
-            'CONFIG_PACKAGE_ip6tables-nft=y'
+            'CONFIG_PACKAGE_nftables-json=y'
             'CONFIG_PACKAGE_smartdns=y'
             'CONFIG_PACKAGE_luci-app-smartdns=y'
             'CONFIG_PACKAGE_luci-app-smartdns_INCLUDE_smartdns_ui=y'
-            'CONFIG_PACKAGE_mwan3=y'
-            'CONFIG_PACKAGE_luci-app-mwan3=y'
             'CONFIG_PACKAGE_nft-qos=y'
             'CONFIG_PACKAGE_luci-app-nft-qos=y'
             'CONFIG_PACKAGE_nlbwmon=y'
@@ -163,7 +134,7 @@ jobs:
           done
 
           echo '--- Selected K2P options after make defconfig ---'
-          grep -E '^(CONFIG_TARGET_(ramips|ramips_mt7621)|CONFIG_PACKAGE_(firewall4|iptables-nft|ip6tables-nft|smartdns|luci-app-smartdns|mwan3|luci-app-mwan3|nft-qos|luci-app-nft-qos|nlbwmon|luci-app-nlbwmon|udpxy|luci-app-udpxy|miniupnpd-nftables|luci-app-upnp|watchcat|luci-app-watchcat|kmod-mt7615e|kmod-mt7615-firmware|kmod-mediatek-hnat))=' .config || true
+          grep -E '^(CONFIG_TARGET_(ramips|ramips_mt7621)|CONFIG_PACKAGE_(firewall4|nftables-json|smartdns|luci-app-smartdns|nft-qos|luci-app-nft-qos|nlbwmon|luci-app-nlbwmon|udpxy|luci-app-udpxy|miniupnpd-nftables|luci-app-upnp|watchcat|luci-app-watchcat|kmod-mt7615e|kmod-mt7615-firmware|kmod-mediatek-hnat))=' .config || true
           cp .config "$GITHUB_WORKSPACE/K2P-defconfig.normalized"
 
       - name: Download source archives
