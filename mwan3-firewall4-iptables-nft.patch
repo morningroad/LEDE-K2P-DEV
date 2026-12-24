@@ -1,0 +1,15 @@
+--- a/feeds/packages/net/mwan3/files/lib/mwan3/common.sh
++++ b/feeds/packages/net/mwan3/files/lib/mwan3/common.sh
+@@ -21,7 +21,7 @@
+ command -v ip6tables > /dev/null
+ NO_IPV6=$?
+ IPS="ipset"
+-IPT4="iptables -t mangle -w"
+-IPT6="ip6tables -t mangle -w"
+-IPT4R="iptables-restore -T mangle -w -n"
+-IPT6R="ip6tables-restore -T mangle -w -n"
++IPT4="iptables-nft -t mangle -w"
++IPT6="ip6tables-nft -t mangle -w"
++IPT4R="iptables-nft-restore -T mangle -w -n"
++IPT6R="ip6tables-nft-restore -T mangle -w -n"
+*** End Patch
