@@ -101,12 +101,17 @@ jobs:
           cp "$GITHUB_WORKSPACE/$CONFIG_FILE" .config
           make defconfig
 
+          # Check only package symbols intentionally selected in the lean seed.
+          # Device-provided MT7615 packages are verified in the final manifest.
           REQUIRED_CONFIG=(
             'CONFIG_TARGET_ramips=y'
             'CONFIG_TARGET_ramips_mt7621=y'
             'CONFIG_TARGET_ramips_mt7621_DEVICE_phicomm_k2p=y'
+            'CONFIG_TARGET_ROOTFS_SQUASHFS=y'
             'CONFIG_PACKAGE_firewall4=y'
             'CONFIG_PACKAGE_nftables-json=y'
+            'CONFIG_PACKAGE_luci-app-firewall=y'
+            'CONFIG_PACKAGE_kmod-nft-offload=y'
             'CONFIG_PACKAGE_smartdns=y'
             'CONFIG_PACKAGE_luci-app-smartdns=y'
             'CONFIG_PACKAGE_luci-app-smartdns_INCLUDE_WebUI=y'
@@ -124,18 +129,34 @@ jobs:
             'CONFIG_PACKAGE_kmod-mt7615e=y'
             'CONFIG_PACKAGE_kmod-mt7615-firmware=y'
             'CONFIG_PACKAGE_kmod-mediatek-hnat=y'
+            'CONFIG_PACKAGE_kmod-tcp-bbr=y'
           )
 
           for item in "${REQUIRED_CONFIG[@]}"; do
             if ! grep -Fxq "$item" .config; then
               echo "Required option missing after make defconfig: $item" >&2
-              echo "The source tree/feed may have renamed or removed this option." >&2
+              echo "Check the current LEDE Kconfig/feed package name before proceeding." >&2
+              exit 1
+            fi
+          done
+
+          # mwan3 and the obsolete legacy QoS/TurboACC packages were intentionally removed.
+          FORBIDDEN_CONFIG=(
+            'CONFIG_PACKAGE_mwan3=y'
+            'CONFIG_PACKAGE_luci-app-mwan3=y'
+            'CONFIG_PACKAGE_qos-scripts=y'
+            'CONFIG_PACKAGE_luci-app-qos=y'
+            'CONFIG_PACKAGE_luci-app-turboacc=y'
+          )
+          for item in "${FORBIDDEN_CONFIG[@]}"; do
+            if grep -Fxq "$item" .config; then
+              echo "Unexpected legacy package selected: $item" >&2
               exit 1
             fi
           done
 
           echo '--- Selected K2P options after make defconfig ---'
-          grep -E '^(CONFIG_TARGET_(ramips|ramips_mt7621)|CONFIG_PACKAGE_(firewall4|nftables-json|smartdns|smartdns-ui|luci-app-smartdns|nft-qos|luci-app-nft-qos|nlbwmon|luci-app-nlbwmon|udpxy|luci-app-udpxy|miniupnpd-nftables|luci-app-upnp|watchcat|luci-app-watchcat|kmod-mt7615e|kmod-mt7615-firmware|kmod-mediatek-hnat))=' .config || true
+          grep -E '^(CONFIG_TARGET_(ramips|ramips_mt7621)|CONFIG_PACKAGE_(firewall4|nftables-json|luci-app-firewall|kmod-nft-offload|smartdns|smartdns-ui|luci-app-smartdns|nft-qos|luci-app-nft-qos|nlbwmon|luci-app-nlbwmon|udpxy|luci-app-udpxy|miniupnpd-nftables|luci-app-upnp|watchcat|luci-app-watchcat|kmod-mediatek-hnat|kmod-tcp-bbr))=' .config || true
           cp .config "$GITHUB_WORKSPACE/K2P-defconfig.normalized"
 
       - name: Download source archives
@@ -174,9 +195,24 @@ jobs:
             SIZE="$(stat -c '%s' "$image")"
             echo "$(basename "$image"): $SIZE bytes"
             if (( SIZE > LIMIT )); then
-              echo "::warning::Image exceeds 15744 KiB; verify the device image-size constraint."
+              echo "::error::Image exceeds the K2P 15744 KiB image limit."
+              exit 1
             fi
           done
+
+          # The K2P profile injects its stock MT7615 packages at image-build time.
+          MANIFEST="$(find "$OUT" -maxdepth 1 -type f -name '*.manifest' -print -quit)"
+          test -n "$MANIFEST" || { echo "Missing target package manifest." >&2; exit 1; }
+          for pkg in kmod-mt7615e kmod-mt7615-firmware kmod-mediatek-hnat; do
+            if ! grep -Eq "^${pkg}[[:space:]]+-" "$MANIFEST"; then
+              echo "Required package missing from image manifest: $pkg" >&2
+              exit 1
+            fi
+          done
+          if grep -Eq '^(mwan3|luci-app-mwan3|qos-scripts|luci-app-qos|luci-app-turboacc) ' "$MANIFEST"; then
+            echo "A removed legacy package unexpectedly appeared in the manifest." >&2
+            exit 1
+          fi
 
           {
             echo "Built from LEDE commit: $LEDE_COMMIT"
