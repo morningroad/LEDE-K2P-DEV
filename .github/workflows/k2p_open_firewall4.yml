@@ -8,7 +8,7 @@
 # Description: Build OpenWrt using GitHub Actions
 #
 
-name: K2P-open
+name: K2P-open-firewall4
 
 on:
   repository_dispatch:
